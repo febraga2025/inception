@@ -1,0 +1,8 @@
+# Credentials and secrets
+/secrets/
+/srcs/.env
+
+# Temporary files
+*.swp
+*.bak
+*~
