@@ -30,6 +30,20 @@ services:
       - inception
     restart: always
 
+  nginx:
+    build: ./requirements/nginx
+    image: nginx:inception
+    container_name: nginx
+    ports:
+      - "443:443"
+    depends_on:
+      - wordpress
+    volumes:
+      - wp_data:/var/www/html:ro
+    networks:
+      - inception
+    restart: always
+
 secrets:
   db_password:
     file: ../secrets/db_password.txt
@@ -46,13 +60,13 @@ volumes:
     driver_opts:
       type: none
       o: bind
-      device: /home/febraga/data/mariadb
+      device: /home/febraga-/data/mariadb
   wp_data:
     driver: local
     driver_opts:
       type: none
       o: bind
-      device: /home/febraga/data/wordpress
+      device: /home/febraga-/data/wordpress
 
 networks:
   inception:
