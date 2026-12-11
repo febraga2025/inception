@@ -24,6 +24,7 @@ services:
       - wp_user_password
     depends_on:
       - mariadb
+      - redis
     volumes:
       - wp_data:/var/www/html
     networks:
@@ -44,6 +45,72 @@ services:
       - inception
     restart: always
 
+  static_site:
+    build: ./requirements/bonus/static_site
+    image: static_site:inception
+    container_name: static_site
+    ports:
+      - "8081:80"
+    networks:
+      - inception
+    restart: always
+
+  adminer:
+    build: ./requirements/bonus/adminer
+    image: adminer:inception
+    container_name: adminer
+    depends_on:
+      - mariadb
+    ports:
+      - "8080:8080"
+    networks:
+      - inception
+    restart: always
+
+  redis:
+    build: ./requirements/bonus/redis
+    image: redis:inception
+    container_name: redis
+    networks:
+      - inception
+    restart: always
+
+  ftp:
+    build: ./requirements/bonus/ftp
+    image: ftp:inception
+    container_name: ftp
+    env_file:
+      - .env
+    secrets:
+      - ftp_password
+    volumes:
+      - wp_data:/var/www/html
+    ports:
+      - "21:21"
+      - "30000-30009:30000-30009"
+    networks:
+      - inception
+    restart: always
+
+  cadvisor:
+    build: ./requirements/bonus/cadvisor
+    image: cadvisor:inception
+    container_name: cadvisor
+    privileged: true
+    devices:
+      - /dev/kmsg:/dev/kmsg
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    ports:
+      - "8082:8080"
+    networks:
+      - inception
+    restart: always
+
 secrets:
   db_password:
     file: ../secrets/db_password.txt
@@ -53,6 +120,8 @@ secrets:
     file: ../secrets/wp_admin_password.txt
   wp_user_password:
     file: ../secrets/wp_user_password.txt
+  ftp_password:
+    file: ../secrets/ftp_password.txt
 
 volumes:
   db_data:
