@@ -6,11 +6,19 @@ This document explains how an end user or administrator can operate, access, and
 
 ## 1. Services Provided by the Stack
 
-The infrastructure runs three isolated Docker containers connected through a private Docker bridge network:
+The infrastructure runs **eight isolated Docker containers** (3 mandatory + 5 bonus) connected through a private Docker bridge network:
 
-* **NGINX (`nginx`)**: Reverse proxy and web server acting as the sole entrypoint on HTTPS port `443` (`TLSv1.2` / `TLSv1.3`).
-* **WordPress + PHP-FPM (`wordpress`)**: Content Management System serving the website and administration panel, connected to MariaDB.
-* **MariaDB (`mariadb`)**: Relational database storing all WordPress content, settings, and user accounts.
+### Mandatory Services
+- **NGINX (`nginx`)**: Reverse proxy and web server acting as the sole entrypoint for the core web stack on HTTPS port `443` (`TLSv1.2` / `TLSv1.3`).
+- **WordPress + PHP-FPM (`wordpress`)**: Content Management System serving the website and administration panel, connected to MariaDB and Redis (internal port `9000`).
+- **MariaDB (`mariadb`)**: Relational database storing all WordPress content, settings, and user accounts (internal port `3306`).
+
+### Bonus Services
+- **Redis (`redis`)**: In-memory object cache (`maxmemory 256mb`, `allkeys-lru`) accelerating WordPress database queries over the internal network (internal port `6379`).
+- **FTP Server (`ftp`)**: `vsftpd` server providing file transfer access directly to the shared WordPress volume (`wp_data`) on port `21` (with passive ports `30000-30009`).
+- **Static Website (`static_site`)**: Standalone HTML/CSS showcase site served by NGINX without PHP on port `8081`.
+- **Adminer (`adminer`)**: Lightweight web-based database management interface for MariaDB on port `8080`.
+- **cAdvisor (`cadvisor`)**: Real-time container monitoring dashboard displaying CPU, memory, disk, and network metrics for all containers on port `8082`.
 
 ---
 
@@ -51,16 +59,18 @@ docker compose -f srcs/docker-compose.yml down
 ```
 
 ### Managing Individual Containers
-You can start, stop, or restart a single service (`nginx`, `wordpress`, or `mariadb`) independently:
+You can start, stop, or restart any single service (`nginx`, `wordpress`, `mariadb`, `redis`, `ftp`, `static_site`, `adminer`, or `cadvisor`) independently:
 
 ```bash
 # Stop a single container
 docker stop nginx
 docker stop wordpress
 docker stop mariadb
+docker stop redis
 
 # Start a single container
 docker start mariadb
+docker start redis
 docker start wordpress
 docker start nginx
 
@@ -70,13 +80,13 @@ docker restart nginx
 
 ---
 
-## 3. Accessing the Website and Administration Panel
+## 3. Accessing the Website, Administration Panel, and Bonus Services
 
 ### Standard Access (Inside the VM)
 Once `/etc/hosts` inside the VM maps `127.0.0.1 febraga.42.fr`, open a browser and visit:
 
-* **Website:** `https://febraga.42.fr`
-* **WordPress Admin Panel:** `https://febraga.42.fr/wp-admin`
+- **Website:** `https://febraga.42.fr`
+- **WordPress Admin Panel:** `https://febraga.42.fr/wp-admin`
 
 > **Note:** Because the stack uses a self-signed TLS certificate, accept the browser security warning to proceed.
 
@@ -90,48 +100,16 @@ google-chrome \
     --no-default-browser-check \
     --ignore-certificate-errors \
     --host-resolver-rules="MAP febraga.42.fr <VM_IP>" \
-    https://febraga.42.fr/wp-admin
+    [https://febraga.42.fr/wp-admin](https://febraga.42.fr/wp-admin)
 ```
 
 What each flag does:
-* `--user-data-dir`: Creates a temporary, isolated browser profile without affecting your main browser.
-* `--no-first-run` / `--no-default-browser-check`: Skips Chrome's initial setup prompts.
-* `--ignore-certificate-errors`: Bypasses the self-signed certificate warning for local testing.
-* `--host-resolver-rules`: Maps `febraga.42.fr` to `<VM_IP>` inside this Chrome session only.
+- `--user-data-dir`: Creates a temporary, isolated browser profile without affecting your main browser.
+- `--no-first-run` / `--no-default-browser-check`: Skips Chrome's initial setup prompts.
+- `--ignore-certificate-errors`: Bypasses the self-signed certificate warning for local testing.
+- `--host-resolver-rules`: Maps `febraga.42.fr` to `<VM_IP>` inside this Chrome session only.
 
----
+### Accessing Bonus Services
+Replace `<VM_IP>` with your Virtual Machine's IP address (or `127.0.0.1` when accessing from inside the VM):
 
-## 4. Locating and Managing Credentials
-
-Credentials are stored locally and excluded from Git via `.gitignore`:
-
-* **Environment variables:** `srcs/.env` (domain name, database name, non-sensitive usernames, and configuration).
-* **Secrets (if configured):** `secrets/` at the root of the repository (passwords and sensitive credentials).
-
-To view the WordPress users currently registered in the database:
-```bash
-docker exec wordpress wp user list --allow-root --path=/var/www/html
-```
-
-> **Note:** If you change passwords in `srcs/.env` or `secrets/` after the first launch, the existing MariaDB volume keeps the previous credentials until the volumes are reset and recreated.
-
----
-
-## 5. Checking That Services Are Running Correctly
-
-1. **Check container status (all 3 should show `Up`):**
-   ```bash
-   make ps
-   # or: docker ps
-   ```
-2. **Test HTTPS response from the VM terminal:**
-   ```bash
-   curl -k -I https://febraga.42.fr/wp-admin/
-   ```
-   Expected result: `HTTP/1.1 302 Found` (redirecting to `wp-login.php`) or `200 OK`.
-3. **Inspect logs if a service fails:**
-   ```bash
-   make logs          # Print all service logs
-   make logs-follow   # Follow logs in real time
-   docker logs nginx  # Inspect a single container
-   ```
+- **Static Website:** Open
