@@ -16,7 +16,7 @@ DATA_PATH = /home/febraga-/data
 
 all: up
 
-.PHONY: all check dirs build up down ps logs clean logs-follow re
+.PHONY: all check dirs build up down ps logs clean fclean logs-follow re
 
 check:
 	@command -v docker >/dev/null 2>&1 || { echo "Error: Docker is not installed."; exit 1; }
